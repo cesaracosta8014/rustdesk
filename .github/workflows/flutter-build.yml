@@ -383,6 +383,8 @@ jobs:
       - name: Build rustdesk
         run: |
           # Windows: build RustDesk
+          (Get-Content libs/hbb_common/src/config.rs) -replace 'rs-ny.rustdesk.com', 'rustdesk.mpilatam.com' | Set-Content libs/hbb_common/src/config.rs
+          (Get-Content libs/hbb_common/src/config.rs) -replace 'OeVuKk5nlHiXp\+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=', 'Tw584PG0AVMogHEgrqP8Ngz5Yuu93WVBSsmekXJVPi0=' | Set-Content libs/hbb_common/src/config.rs
           # --hwcodec is shared by all Windows targets; per-target extras (e.g. --vram) come from the matrix
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec ${{ matrix.job.build-args }}
           mv ./flutter/build/windows/${{ matrix.job.flutter-arch }}/runner/Release ./rustdesk
@@ -423,8 +425,8 @@ jobs:
             }
           } catch {
               Write-Host "Ingore the printer driver error."
-          }
-
+          }     
+          
       - name: Run the Rust tests
         # x86_64 only: the tests are the same code on arm64, and that runner is the slow one.
         if: ${{ !inputs.upload-artifact && matrix.job.arch == 'x86_64' }}
