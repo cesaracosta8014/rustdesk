@@ -82,7 +82,7 @@ function Log-Count($pattern) {
     }
     return $n
 }
-function Cli($argList) {
+function Invoke-Rd($argList) {
     $o = "$env:RUNNER_TEMP\cli-out.txt"
     Start-Process -FilePath $exe -ArgumentList $argList -Wait -NoNewWindow -RedirectStandardOutput $o | Out-Null
     return (Get-Content $o -Raw -ErrorAction SilentlyContinue)
@@ -119,7 +119,7 @@ approve-mode = 'password'
     $id = ''
     $deadline = (Get-Date).AddSeconds(180)
     while ((Get-Date) -lt $deadline) {
-        $id = "$(Cli '--get-id')".Trim()
+        $id = "$(Invoke-Rd '--get-id')".Trim()
         if ($id -match '^\d{6,}$') { break }
         Start-Sleep 3
     }
