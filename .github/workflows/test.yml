@@ -10,6 +10,9 @@ permissions:
 env:
   # pr17407-build run on branch e2e/pr17407-windows: Flutter Windows x64 of 035441a47.
   HOST_RUN: "48059939324"
+  # A temporary OSS hbbs/hbbr for this test only: the public server requires the controller to log in.
+  RD_SERVER: "40.160.225.24"
+  RD_KEY: "h87dZtUQrUDi4KMS5NJ2i7rs8qqibytU2+cKyBKzLuQ="
 jobs:
   ctl:
     name: ctl ${{ matrix.build }}

@@ -98,6 +98,9 @@ switch ($Phase) {
 [options]
 verification-method = 'use-permanent-password'
 approve-mode = 'password'
+custom-rendezvous-server = '$($env:RD_SERVER):31116'
+relay-server = '$($env:RD_SERVER):31117'
+key = '$($env:RD_KEY)'
 "@
     foreach ($cfg in "$sysRoot\config", "$env:APPDATA\RustDesk\config") {
         New-Item -ItemType Directory -Force $cfg | Out-Null

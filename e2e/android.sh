@@ -78,7 +78,7 @@ connect() { # label
   for i in 1 2 3; do
     dump && xy=$($UI edit "$X" 0) && break
     # First start may show a notice or permission dialog over the connection page.
-    if xy=$($UI find "$X" '^(OK|Allow|Accept|Agree|Continue|Got it)$'); then tap $xy; else adb shell input keyevent 4; fi
+    if xy=$($UI find "$X" '^(OK|Allow|Accept|Agree|Continue|Got it|Wait)$'); then tap $xy; else adb shell input keyevent 4; fi
     sleep 3
     xy=''
   done
@@ -105,6 +105,11 @@ connect() { # label
       continue
     fi
     if xy=$($UI find "$X" '^Retry$'); then shot "retry-$1-$i"; tap $xy; continue; fi
+    if xy=$($UI find "$X" '^(Got it|Wait)$'); then tap $xy; continue; fi
+    if $UI find "$X" 'log in first|Remote desktop is offline|ID does not exist|Key mismatch' >/dev/null; then
+      shot "error-$1"; result "connect_error_$1" "$($UI list "$X" | grep -oE 'log in first|offline|does not exist|Key mismatch' | head -1)"
+      return 1
+    fi
     # Connected once the bottom bar's Display button is there and no dialog covers it.
     if $UI bottom "$X" 1 >/dev/null && ! $UI find "$X" '[Pp]assword|Connecting|Logging' >/dev/null; then
       result "password_entered_$1" "${pw_done:-no}"
@@ -141,10 +146,28 @@ adb wait-for-device
 adb shell wm size
 adb shell wm density
 adb install -r -g "$GITHUB_WORKSPACE/apk/rustdesk-$B.apk" | tail -1
+adb shell settings put secure immersive_mode_confirmations confirmed
+# A launcher ANR dialog often follows the first boot; let it pass before the app starts.
+sleep 30
+dump && xy=$($UI find "$X" '^Wait$') && tap $xy
+
+step "point the app at the test server"
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 15
+adb shell am force-stop "$PKG"
+CFG=$(adb shell "find /data/user/0/$PKG -name 'RustDesk*.toml' 2>/dev/null | head -1" | tr -d '\r')
+CFGDIR=$(dirname "${CFG:-/data/user/0/$PKG/app_flutter/RustDesk.toml}")
+echo "config dir: $CFGDIR"
+adb shell "ls -la $CFGDIR" || true
+printf "[options]\ncustom-rendezvous-server = '%s:31116'\nrelay-server = '%s:31117'\nkey = '%s'\n" \
+  "$RD_SERVER" "$RD_SERVER" "$RD_KEY" > "$RUNNER_TEMP/RustDesk2.toml"
+adb push "$RUNNER_TEMP/RustDesk2.toml" "$CFGDIR/RustDesk2.toml" >/dev/null
+OWNER=$(adb shell "stat -c %u:%g /data/user/0/$PKG" | tr -d '\r')
+adb shell "mkdir -p $CFGDIR && chown $OWNER $CFGDIR/RustDesk2.toml && chmod 600 $CFGDIR/RustDesk2.toml && cat $CFGDIR/RustDesk2.toml"
 adb logcat -c
 
 step "host credentials"
-if ! get_artifact "host-cred-$B" "$RUNNER_TEMP/cred" 2400; then result cred missing; exit 0; fi
+if ! get_artifact "host-cred-$B" "$RUNNER_TEMP/cred" 1500; then result cred missing; exit 0; fi
 base64 -d "$RUNNER_TEMP/cred/cred.b64" > "$RUNNER_TEMP/cred.bin"
 openssl pkeyutl -decrypt -inkey "$RUNNER_TEMP/key/priv.pem" -pkeyopt rsa_padding_mode:oaep \
   -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 -in "$RUNNER_TEMP/cred.bin" -out "$RUNNER_TEMP/cred.txt"
